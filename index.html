@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EarnPop Mini App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <!-- Monetag SDK -->
+    <script src='//libtl.com/sdk.js' data-zone='10638824' data-sdk='show_10638824'></script>
+
+    <style>
+        body { background-color: var(--tg-theme-bg-color, #f3f4f6); color: var(--tg-theme-text-color, #000); padding-bottom: 70px; }
+        .tab-content { display: none; padding: 15px; }
+        .tab-content.active { display: block; }
+        .bottom-nav { background-color: var(--tg-theme-secondary-bg-color, #fff); border-top: 1px solid #e5e7eb; }
+        .nav-item { color: var(--tg-theme-hint-color, #6b7280); }
+        .nav-item.active { color: var(--tg-theme-button-color, #3b82f6); }
+    </style>
+</head>
+<body>
+
+    <!-- HOME TAB -->
+    <div id="home" class="tab-content active">
+        <div class="bg-blue-600 text-white p-6 rounded-lg shadow-md text-center mb-4">
+            <h2 class="text-lg">Total Balance</h2>
+            <h1 class="text-4xl font-bold mt-2"><span id="u_balance">0</span> <i class="fa-solid fa-coins text-yellow-300"></i></h1>
+            <p class="mt-1 text-sm bg-blue-700 inline-block px-3 py-1 rounded-full">≈ <span id="u_balance_bdt">0.00</span> ৳</p>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+            <div class="bg-white p-4 rounded-lg shadow text-center text-black">
+                <i class="fa-solid fa-eye text-2xl text-green-500"></i>
+                <p class="mt-2 text-sm text-gray-500">Watched Ads</p>
+                <h3 class="text-xl font-bold" id="u_watched_ads">0</h3>
+            </div>
+            <div class="bg-white p-4 rounded-lg shadow text-center text-black">
+                <i class="fa-solid fa-clock text-2xl text-orange-500"></i>
+                <p class="mt-2 text-sm text-gray-500">Remaining Ads</p>
+                <h3 class="text-xl font-bold" id="u_remain_ads">0</h3>
+            </div>
+        </div>
+        <button onclick="window.open('https://t.me/mehedihasan6530', '_blank')" class="mt-4 w-full bg-gray-800 text-white py-3 rounded-lg shadow-lg"><i class="fa-solid fa-headset"></i> Support Center</button>
+    </div>
+
+    <!-- EARN TAB -->
+    <div id="earn" class="tab-content">
+        <h2 class="text-xl font-bold mb-4">Daily Progress</h2>
+        <div class="bg-white p-4 rounded-lg shadow mb-4 text-black">
+            <p>Daily Limit: <span id="e_limit" class="font-bold text-blue-500">0</span></p>
+            <p>Completed: <span id="e_completed" class="font-bold text-green-500">0</span></p>
+            <p>Ad Reward: <span id="e_ad_reward" class="font-bold text-yellow-500">0</span> Coins</p>
+        </div>
+        <button onclick="watchAd()" class="w-full bg-green-500 text-white py-4 rounded-lg font-bold text-lg shadow-lg hover:bg-green-600 transition">
+            <i class="fa-solid fa-play"></i> Watch Ad & Earn
+        </button>
+        <p id="ad_timer" class="text-center mt-3 text-red-500 font-bold hidden bg-red-100 py-2 rounded">Please wait <span id="timer_sec">15</span> seconds...</p>
+    </div>
+
+    <!-- TASK TAB -->
+    <div id="task" class="tab-content">
+        <h2 class="text-xl font-bold mb-4">Available Tasks</h2>
+        <div id="task_list" class="space-y-3">
+            <!-- Task items will load here -->
+        </div>
+    </div>
+
+    <!-- REFER TAB -->
+    <div id="refer" class="tab-content">
+        <div class="bg-gradient-to-r from-blue-500 to-indigo-600 text-white p-4 rounded-lg shadow mb-4 text-center">
+            <p>Total Referrals</p>
+            <h1 class="text-4xl font-bold mt-1" id="r_total">0</h1>
+            <p class="mt-2 text-sm">Reward per Refer: <span id="r_rate" class="font-bold text-yellow-300">300</span> Coins</p>
+            <p class="text-sm mt-1">Total Earned: <span id="r_earn" class="font-bold">0</span> Coins</p>
+        </div>
+        <div class="mb-4 text-black">
+            <label class="block text-sm font-medium mb-1">Your Referral Link</label>
+            <input type="text" id="ref_link" readonly class="w-full p-2 border rounded bg-gray-100 text-center font-mono">
+            <button onclick="copyRef()" class="mt-2 w-full bg-blue-500 hover:bg-blue-600 text-white py-2 rounded shadow">Copy Link</button>
+        </div>
+        <div class="bg-white p-4 rounded-lg shadow text-sm text-gray-700">
+            <strong>How it works:</strong> Share your link with friends. When they join the bot using your link, you instantly get Coins!
+        </div>
+    </div>
+
+    <!-- WALLET TAB -->
+    <div id="wallet" class="tab-content">
+        <h2 class="text-xl font-bold mb-4">Withdraw Funds</h2>
+        <div class="bg-white p-4 rounded-lg shadow mb-4 text-black text-center">
+            <p class="text-sm text-gray-500">Current Balance</p>
+            <h2 class="text-2xl font-bold text-yellow-500"><span id="w_balance">0</span> Coins</h2>
+            <p class="text-sm text-green-600 font-bold mt-1">100 Coins = <span id="w_rate">1.50</span> ৳</p>
+        </div>
+        
+        <div class="bg-white p-4 rounded-lg shadow space-y-3 text-black">
+            <p class="text-sm text-center text-red-500 mb-2">Minimum Withdraw: <span id="w_min">50</span> ৳</p>
+            
+            <label class="text-sm font-bold">Withdraw Amount (Coins)</label>
+            <input type="number" id="w_amount" placeholder="Enter Coins to withdraw" class="w-full p-2 border rounded" oninput="calcWithdraw()">
+            <p class="text-sm text-right text-gray-500">You will get: <span id="w_get_bdt" class="font-bold text-green-500">0.00</span> ৳</p>
+            
+            <label class="text-sm font-bold mt-2 block">Method & Number</label>
+            <select id="w_method" class="w-full p-2 border rounded mb-2">
+                <option value="bkash">bKash</option>
+                <option value="nagad">Nagad</option>
+            </select>
+            <input type="text" id="w_number" placeholder="Enter Account Number" class="w-full p-2 border rounded">
+            
+            <button onclick="requestWithdraw()" class="w-full bg-blue-600 text-white py-3 rounded font-bold mt-2 shadow">Submit Request</button>
+        </div>
+    </div>
+
+    <!-- PROFILE TAB -->
+    <div id="profile" class="tab-content">
+        <div class="bg-white p-6 rounded-lg shadow mb-4 text-black text-center">
+            <i class="fa-solid fa-user-circle text-6xl text-gray-300"></i>
+            <h2 class="text-xl font-bold mt-2" id="p_name">User Name</h2>
+            <p class="text-gray-500 text-sm">UID: <span id="p_uid">00000000</span></p>
+        </div>
+        <div class="space-y-3 text-black">
+            <input type="text" id="p_phone" placeholder="Phone Number" class="w-full p-2 border rounded shadow-sm">
+            <input type="email" id="p_email" placeholder="Email Address" class="w-full p-2 border rounded shadow-sm">
+            <button onclick="saveProfile()" class="w-full bg-green-500 text-white py-3 rounded shadow font-bold">Save Profile</button>
+        </div>
+    </div>
+
+    <!-- BOTTOM NAVIGATION -->
+    <div class="fixed bottom-0 w-full bottom-nav flex justify-around py-2 text-xs shadow-[0_-2px_10px_rgba(0,0,0,0.1)] z-50">
+        <div class="nav-item active flex flex-col items-center" onclick="switchTab('home', this)"><i class="fa-solid fa-home text-xl mb-1"></i> Home</div>
+        <div class="nav-item flex flex-col items-center" onclick="switchTab('earn', this)"><i class="fa-solid fa-coins text-xl mb-1"></i> Earn</div>
+        <div class="nav-item flex flex-col items-center" onclick="switchTab('task', this)"><i class="fa-solid fa-list-check text-xl mb-1"></i> Task</div>
+        <div class="nav-item flex flex-col items-center" onclick="switchTab('refer', this)"><i class="fa-solid fa-users text-xl mb-1"></i> Refer</div>
+        <div class="nav-item flex flex-col items-center" onclick="switchTab('wallet', this)"><i class="fa-solid fa-wallet text-xl mb-1"></i> Wallet</div>
+        <div class="nav-item flex flex-col items-center" onclick="switchTab('profile', this)"><i class="fa-solid fa-user text-xl mb-1"></i> Profile</div>
+    </div>
+
+    <script>
+        // === 1. FIREBASE CONFIGURATION (Paste your config here) ===
+        const firebaseConfig = {
+            apiKey: "AIzaSyC46aAfI7dLQXeDVbzqqR7DIOTagpcY_MY",
+            authDomain: "earnpop-559fc.firebaseapp.com",
+            projectId: "earnpop-559fc",
+            storageBucket: "earnpop-559fc.firebasestorage.app",
+            messagingSenderId: "558951328004",
+            appId: "1:558951328004:web:53a600316cea1733280851"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // === 2. TELEGRAM DATA & VARIABLES ===
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        let user = tg.initDataUnsafe.user || { id: "123456789", first_name: "Test User", username: "testuser" };
+        let refUid = tg.initDataUnsafe.start_param || null; // For Referral Tracking
+        
+        let userData = { balance: 0, watched_ads: 0, referrals: 0, ref_earnings: 0 };
+        let sysSettings = { coin_rate: 1.50, ref_bonus_coins: 300, ad_reward: 20, daily_ads_limit: 20, min_withdraw: 50, ad_wait_time: 15 };
+
+        const botUsername = "earnpopbot"; // Change this to your Bot's Username (without @)
+
+        // === 3. INITIALIZATION ===
+        async function initApp() {
+            // Load Settings
+            db.collection("settings").doc("main").onSnapshot((doc) => {
+                if(doc.exists) sysSettings = Object.assign(sysSettings, doc.data());
+                updateUI();
+                loadTasks();
+            });
+
+            // Load/Create User
+            const userRef = db.collection("users").doc(user.id.toString());
+            userRef.onSnapshot((doc) => {
+                if (!doc.exists) {
+                    userData = { 
+                        uid: user.id, name: user.first_name, balance: 0, watched_ads: 0, 
+                        referrals: 0, ref_earnings: 0, phone: "", email: "", ban: false 
+                    };
+                    userRef.set(userData);
+                    
+                    // Add Referral Bonus to the Referrer
+                    if (refUid && refUid !== user.id.toString()) {
+                        db.collection("users").doc(refUid).update({
+                            balance: firebase.firestore.FieldValue.increment(sysSettings.ref_bonus_coins),
+                            referrals: firebase.firestore.FieldValue.increment(1),
+                            ref_earnings: firebase.firestore.FieldValue.increment(sysSettings.ref_bonus_coins)
+                        });
+                    }
+                } else {
+                    userData = doc.data();
+                    if(userData.ban) { document.body.innerHTML = "<h1 style='color:red; text-align:center; margin-top:50px;'>You are Banned from this Bot!</h1>"; return; }
+                }
+                updateUI();
+            });
+        }
+
+        function updateUI() {
+            let bdtVal = (userData.balance / 100) * sysSettings.coin_rate;
+            
+            document.getElementById("u_balance").innerText = userData.balance;
+            document.getElementById("u_balance_bdt").innerText = bdtVal.toFixed(2);
+            document.getElementById("u_watched_ads").innerText = userData.watched_ads || 0;
+            document.getElementById("u_remain_ads").innerText = Math.max(0, sysSettings.daily_ads_limit - (userData.watched_ads || 0));
+            
+            document.getElementById("e_limit").innerText = sysSettings.daily_ads_limit;
+            document.getElementById("e_completed").innerText = userData.watched_ads || 0;
+            document.getElementById("e_ad_reward").innerText = sysSettings.ad_reward;
+            
+            document.getElementById("r_total").innerText = userData.referrals || 0;
+            document.getElementById("r_earn").innerText = userData.ref_earnings || 0;
+            document.getElementById("r_rate").innerText = sysSettings.ref_bonus_coins;
+            document.getElementById("ref_link").value = `https://t.me/${botUsername}?start=${user.id}`;
+            
+            document.getElementById("w_balance").innerText = userData.balance;
+            document.getElementById("w_rate").innerText = sysSettings.coin_rate;
+            document.getElementById("w_min").innerText = sysSettings.min_withdraw;
+            
+            document.getElementById("p_name").innerText = userData.name;
+            document.getElementById("p_uid").innerText = userData.uid;
+            document.getElementById("p_phone").value = userData.phone || "";
+            document.getElementById("p_email").value = userData.email || "";
+        }
+
+        // === 4. TAB SWITCHING ===
+        function switchTab(tabId, el) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            el.classList.add('active');
+        }
+
+        // === 5. ADS LOGIC ===
+        let isWatching = false;
+        function watchAd() {
+            if(isWatching) return;
+            if((userData.watched_ads || 0) >= sysSettings.daily_ads_limit) return tg.showAlert("Daily ad limit reached!");
+            
+            isWatching = true;
+            document.getElementById("ad_timer").classList.remove("hidden");
+            let timeLeft = sysSettings.ad_wait_time;
+            document.getElementById("timer_sec").innerText = timeLeft;
+
+            let timer = setInterval(() => {
+                timeLeft--;
+                document.getElementById("timer_sec").innerText = timeLeft;
+                if(timeLeft <= 0) {
+                    clearInterval(timer);
+                    document.getElementById("ad_timer").classList.add("hidden");
+                    rewardUser(sysSettings.ad_reward, "ad");
+                    isWatching = false;
+                    tg.showAlert(`Ad complete! You received ${sysSettings.ad_reward} Coins.`);
+                }
+            }, 1000);
+        }
+
+        function rewardUser(amountCoins, type) {
+            let updates = { balance: firebase.firestore.FieldValue.increment(amountCoins) };
+            if(type === "ad") updates.watched_ads = firebase.firestore.FieldValue.increment(1);
+            db.collection("users").doc(user.id.toString()).update(updates);
+        }
+
+        // === 6. TASKS LOGIC ===
+        function loadTasks() {
+            db.collection("tasks").get().then(snap => {
+                let html = "";
+                snap.forEach(doc => {
+                    let t = doc.data();
+                    html += `
+                    <div class="bg-white p-4 rounded-lg shadow border-l-4 border-blue-500 text-black flex justify-between items-center">
+                        <div>
+                            <h3 class="font-bold text-md">${t.title}</h3>
+                            <p class="text-sm text-yellow-500 font-bold"><i class="fa-solid fa-coins"></i> ${t.reward} Coins</p>
+                        </div>
+                        <button onclick="doTask('${doc.id}', '${t.link}', ${t.reward})" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded text-sm font-bold shadow">Go</button>
+                    </div>`;
+                });
+                document.getElementById("task_list").innerHTML = html || "<p class='text-gray-500 text-center'>No tasks available today.</p>";
+            });
+        }
+        
+        function doTask(id, link, reward) {
+            window.open(link, '_blank');
+            tg.showAlert("Please complete the task and wait 15 seconds.");
+            setTimeout(() => {
+                rewardUser(reward, "task");
+                tg.showAlert(`Task Verified! ${reward} Coins added.`);
+            }, 15000);
+        }
+
+        // === 7. WITHDRAW & PROFILE ===
+        function calcWithdraw() {
+            let coins = parseFloat(document.getElementById("w_amount").value) || 0;
+            let bdt = (coins / 100) * sysSettings.coin_rate;
+            document.getElementById("w_get_bdt").innerText = bdt.toFixed(2);
+        }
+
+        function requestWithdraw() {
+            let reqCoins = parseFloat(document.getElementById("w_amount").value);
+            let method = document.getElementById("w_method").value;
+            let number = document.getElementById("w_number").value;
+            
+            if(!reqCoins || reqCoins <= 0) return tg.showAlert("Enter a valid coin amount");
+            if(reqCoins > userData.balance) return tg.showAlert("Insufficient Coins!");
+            if(!number) return tg.showAlert("Enter your account number");
+
+            let bdtEquivalent = (reqCoins / 100) * sysSettings.coin_rate;
+            if(bdtEquivalent < sysSettings.min_withdraw) {
+                return tg.showAlert(`Minimum withdraw is ${sysSettings.min_withdraw} ৳`);
+            }
+
+            db.collection("users").doc(user.id.toString()).update({ balance: firebase.firestore.FieldValue.increment(-reqCoins) });
+            db.collection("withdrawals").add({
+                uid: user.id, name: userData.name, coins: reqCoins, amountBDT: parseFloat(bdtEquivalent.toFixed(2)), 
+                method: method, number: number, status: "pending", date: new Date().toLocaleString()
+            }).then(() => { 
+                tg.showAlert("Withdraw request submitted successfully!"); 
+                document.getElementById("w_amount").value = "";
+                document.getElementById("w_number").value = "";
+                calcWithdraw();
+            });
+        }
+
+        function saveProfile() {
+            let phone = document.getElementById("p_phone").value;
+            let email = document.getElementById("p_email").value;
+            db.collection("users").doc(user.id.toString()).update({ phone: phone, email: email })
+              .then(() => tg.showAlert("Profile Updated Successfully!"));
+        }
+
+        function copyRef() {
+            let copyText = document.getElementById("ref_link");
+            copyText.select();
+            document.execCommand("copy");
+            tg.showAlert("Referral Link Copied!");
+        }
+
+        initApp();
+    </script>
+</body>
+</html>
